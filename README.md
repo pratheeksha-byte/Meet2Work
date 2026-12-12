@@ -20,12 +20,14 @@ Calendar and email add approved tasks as Google Calendar events and email them w
 Ask past meetings answers questions from saved meetings, with dates cited, using retrieval-augmented generation.
 How it works
 
+
 Browser (React)                       FastAPI server
   Start a Meet ───────────────────▶  /api/meet        ─▶ Google Calendar API (Meet link)
   Record tab + mic (WAV chunks) ──▶  /api/transcribe  ─▶ Gemini (audio to text)
   Transcript ─────────────────────▶  /api/extract     ─▶ LangGraph: extract ─▶ index in Chroma
   Review and approve ─────────────▶  /api/execute     ─▶ SQLite, SMTP email, Google Calendar
   Question ───────────────────────▶  /api/ask         ─▶ LangGraph: retrieve (Chroma) ─▶ answer
+  
 
 Model output is never trusted directly. Unknown owners become "Unassigned", and invalid dates are blanked before anything is stored.
 
