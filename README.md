@@ -21,12 +21,13 @@ Ask past meetings answers questions from saved meetings, with dates cited, using
 How it works
 
 
-Browser (React)                       FastAPI server
-  Start a Meet ───────────────────▶  /api/meet        ─▶ Google Calendar API (Meet link)
-  Record tab + mic (WAV chunks) ──▶  /api/transcribe  ─▶ Gemini (audio to text)
-  Transcript ─────────────────────▶  /api/extract     ─▶ LangGraph: extract ─▶ index in Chroma
-  Review and approve ─────────────▶  /api/execute     ─▶ SQLite, SMTP email, Google Calendar
-  Question ───────────────────────▶  /api/ask         ─▶ LangGraph: retrieve (Chroma) ─▶ answer
+| Step | User action (browser) | Endpoint | What happens on the server |
+|---|---|---|---|
+| 1 | Start a Meet | `/api/meet` | Creates a Meet link with the Google Calendar API |
+| 2 | Record tab + mic (WAV chunks) | `/api/transcribe` | Gemini turns the audio into text |
+| 3 | Transcript | `/api/extract` | LangGraph extracts the tasks, then indexes the transcript in Chroma |
+| 4 | Review and approve | `/api/execute` | Saves to SQLite, sends the SMTP email, adds the Google Calendar events |
+| 5 | Ask a question | `/api/ask` | LangGraph retrieves passages from Chroma, then answers |
   
 
 Model output is never trusted directly. Unknown owners become "Unassigned", and invalid dates are blanked before anything is stored.
