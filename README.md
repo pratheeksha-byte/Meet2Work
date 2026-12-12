@@ -4,7 +4,7 @@ Turn what was said in a meeting into what gets done.
 
 Meet2Work starts a Google Meet, records and transcribes it, extracts the action items with an LLM, and, once a person approves them, saves the tasks, adds them to Google Calendar and emails them. Past meetings are searchable with retrieval-augmented question answering.
 
-Live demo:[ https://YOUR-APP-NAME.onrender.com (password protected)](https://meet2work.onrender.com)
+Live demo:(https://meet2work.onrender.com)
 <img width="1366" height="768" alt="image" src="https://github.com/user-attachments/assets/c57f1e04-c757-4536-b117-4e7816d8b2c0" />
 <img width="1366" height="768" alt="image" src="https://github.com/user-attachments/assets/6e8ed2b3-38bc-4471-b608-a6fc5c2d4355" />
 
