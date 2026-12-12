@@ -1,1 +1,188 @@
-
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meet2Work</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#102a2c;--teal:#0f5b5f;--mark:#ffd84d;--line:#c9d8d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Atkinson Hyperlegible',system-ui,sans-serif}
+header{background:var(--teal);color:#fff;padding:28px max(16px,calc(50% - 390px)) 64px}
+h1,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0}
+h1{font-size:44px;font-weight:800}h3{font-size:21px;margin-bottom:10px}
+mark{background:var(--mark);color:var(--ink);padding:0 6px}
+main{max-width:812px;margin:-44px auto 40px;padding:0 16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fff}
+textarea,.wide{width:100%}textarea{margin:10px 0}
+button{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:700;cursor:pointer;margin-right:8px}
+button.plain{background:#fff;color:var(--teal)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+header select{margin-top:14px}
+.task{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;transition:background .2s}
+.task.on{background:#fff6cc;border-color:#d9ae00}
+.task .what{flex:1 1 240px}
+.task input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal)}
+.who{width:36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:700}
+.status{position:sticky;bottom:12px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;margin-bottom:16px}
+a{color:var(--teal);font-weight:700}
+</style>
+<div id="root">Loading...</div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.25.6/babel.min.js"></script>
+<script type="text/babel">
+const {useState, useEffect} = React;
+async function api(path, body) {
+  const r = await fetch(path, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
+  return data;
+}
+const SAMPLE = {
+  "Acme Software": "Asha: I will send the release notes tomorrow.\nRavi: I'll test the payment page by 15 December.\nMeena: I will fix the login bug by next Monday.",
+  "Bright Clinic": "Farah: John, can you call the supplier today?\nJohn: Yes.\nDr. Rao: I will update the rota by Friday."
+};
+function toWav(x) {
+  const v = new DataView(new ArrayBuffer(44 + x.length * 2));
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, x.length * 2, true);
+  x.forEach((n, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, n)) * 32767, true));
+  return new Blob([v], {type: "audio/wav"});
+}
+async function startRecording(onDone) {
+  const tab = await navigator.mediaDevices.getDisplayMedia({video: true, audio: true});
+  let mic, ctx;
+  const release = () => { [tab, mic].forEach(s => s && s.getTracks().forEach(t => t.stop())); ctx && ctx.close(); };
+  try {
+    if (!tab.getAudioTracks().length) throw new Error("No meeting audio. Choose the Meet tab and turn on 'Also share tab audio'.");
+    mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true}});
+    ctx = new AudioContext();
+    await ctx.resume();
+    const mix = ctx.createMediaStreamDestination();
+    [tab, mic].forEach(s => ctx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(mix));
+    const rec = new MediaRecorder(mix.stream), parts = [];
+    rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = () => { release(); onDone(new Blob(parts, {type: rec.mimeType})); };
+    const stop = () => rec.state !== "inactive" && rec.stop();
+    tab.getVideoTracks()[0].onended = stop;
+    rec.start();
+    return stop;
+  } catch (e) { release(); throw e; }
+}
+function Workspace({client, team}) {
+  const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [transcript, setTranscript] = useState("");
+  const [rows, setRows] = useState([]);
+  const [email, setEmail] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [ics, setIcs] = useState("");
+  const [busy, setBusy] = useState(false);
+  const act = fn => async () => {
+    setBusy(true); setMsg("Working...");
+    try { await fn(); } catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
+  const edit = (i, k, v) => setRows(rows.map((r, n) => n === i ? {...r, [k]: v} : r));
+  const runExtract = async text => {
+    setRows([]); setIcs("");
+    const d = await api("/api/extract", {client, date, transcript: text});
+    setRows(d.items.map(r => ({...r, ok: false})));
+    setMsg(d.items.length ? "Review and tick the tasks." : "No tasks found.");
+  };
+  const extract = act(() => runExtract(transcript));
+  const [stopper, setStopper] = useState(null);
+  const process = blob => act(async () => {
+    setMsg("Transcribing the meeting...");
+    const ctx = new AudioContext({sampleRate: 16000});
+    const samples = (await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
+    ctx.close();
+    const texts = [], size = 16000 * 300;
+    for (let i = 0; i < samples.length; i += size) {
+      const r = await fetch("/api/transcribe?client=" + encodeURIComponent(client), {method: "POST", headers: {"Content-Type": "audio/wav"}, body: toWav(samples.subarray(i, i + size))});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || "Transcription failed");
+      texts.push(d.text);
+    }
+    const text = texts.join("\n").trim();
+    if (!text) throw new Error("No speech was heard.");
+    setTranscript(text);
+    setMsg("Finding tasks...");
+    await runExtract(text);
+  })();
+  const record = async () => {
+    try {
+      const stop = await startRecording(blob => { setStopper(null); process(blob); });
+      setStopper(() => stop);
+      setMsg("Recording. Switch to your meeting, then come back here to stop.");
+    } catch (e) { setMsg(e.message); }
+  };
+  const startMeet = act(async () => {
+    const w = window.open("about:blank", "_blank");
+    try {
+      const d = await api("/api/meet", {});
+      if (w) w.location = d.url; else window.open(d.url, "_blank");
+      setMsg("Meet opened. Join it, then click Record meeting.");
+    } catch (e) { w && w.close(); throw e; }
+  });
+  const execute = act(async () => {
+    const d = await api("/api/execute", {client, email, tasks: rows.filter(r => r.ok)});
+    setMsg(d.message); setIcs(d.ics); setRows([]);
+  });
+  const ask = act(async () => { setAnswer(await api("/api/ask", {client, question})); setMsg(""); });
+  return <main>
+    <section>
+      <h3>1. Add your meeting</h3>
+      <p><button className="plain" disabled={busy} onClick={startMeet}>Start a Meet</button>{" "}<button disabled={busy} onClick={stopper || record}>{stopper ? "Stop and process" : "Record meeting"}</button> Tell everyone first that you are recording.</p>
+      <label>Meeting date <input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+      <textarea rows="7" aria-label="Transcript" placeholder="Paste the transcript here, one speaker per line" value={transcript} onChange={e => setTranscript(e.target.value)} />
+      <button disabled={busy || !transcript.trim() || !date} onClick={extract}>Extract tasks</button>
+      <button className="plain" disabled={busy} onClick={() => setTranscript(SAMPLE[client] || "")}>Try a sample</button>
+    </section>
+    {rows.length > 0 && <section>
+      <h3>2. Approve the tasks</h3>
+      <p>{rows.filter(r => r.ok).length} of {rows.length} selected</p>
+      {rows.map((r, i) => <div className={r.ok ? "task on" : "task"} key={i}>
+        <input type="checkbox" aria-label="Approve task" checked={r.ok} onChange={e => edit(i, "ok", e.target.checked)} />
+        <span className="who" aria-hidden="true">{r.owner === "Unassigned" ? "?" : r.owner[0]}</span>
+        <input className="what" aria-label="Task" value={r.task} onChange={e => edit(i, "task", e.target.value)} />
+        <select aria-label="Owner" value={r.owner} onChange={e => edit(i, "owner", e.target.value)}>
+          {[...team, "Unassigned"].map(o => <option key={o}>{o}</option>)}
+        </select>
+        <input type="date" aria-label="Due date" value={r.due} onChange={e => edit(i, "due", e.target.value)} />
+      </div>)}
+      <button className="plain" onClick={() => setRows(rows.map(r => ({...r, ok: true})))}>Select all</button>
+      <input className="wide" style={{margin: "10px 0"}} type="email" placeholder="Email the tasks to (optional)" value={email} onChange={e => setEmail(e.target.value)} />
+      <button disabled={busy || !rows.some(r => r.ok)} onClick={execute}>Execute approved</button>
+    </section>}
+    {msg && <div className="status" role="status">{msg}</div>}
+    {ics && <p><a download="tasks.ics" href={"data:text/calendar;charset=utf-8," + encodeURIComponent(ics)}>Download calendar file</a></p>}
+    <section>
+      <h3>3. Ask past meetings</h3>
+      <input className="wide" aria-label="Question" value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => e.key === "Enter" && !busy && question.trim() && ask()} placeholder="Who owns the login bug?" />
+      <p><button disabled={busy || !question.trim()} onClick={ask}>Ask</button></p>
+      {answer && <div><p><mark>{answer.answer}</mark></p><details><summary>Sources</summary>{answer.sources.map((x, i) => <p key={i}>{x}</p>)}</details></div>}
+    </section>
+  </main>;
+}
+function App() {
+  const [clients, setClients] = useState(null);
+  const [client, setClient] = useState("");
+  useEffect(() => { api("/api/clients").then(c => { setClients(c); setClient(Object.keys(c)[0]); }); }, []);
+  if (!client) return <p>Loading...</p>;
+  return <div>
+    <header>
+      <h1>Meet2Work</h1>
+      <p>Turn what was said into <mark>what gets done</mark>.</p>
+      <select aria-label="Client" value={client} onChange={e => setClient(e.target.value)}>{Object.keys(clients).map(c => <option key={c}>{c}</option>)}</select>
+    </header>
+    <Workspace key={client} client={client} team={clients[client]} />
+  </div>;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
