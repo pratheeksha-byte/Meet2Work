@@ -1,0 +1,10 @@
+[
+ {"client":"Acme Software","date":"2026-12-07",
+  "transcript":"Asha: I'll send the release notes tomorrow. Ravi: Maybe we redesign the logo someday. Meena: I will fix the login bug by Friday.",
+  "items":[{"task":"Send the release notes","owner":"Asha","due":"2026-12-08"},
+           {"task":"Fix the login bug","owner":"Meena","due":"2026-12-11"}]},
+ {"client":"Bright Clinic","date":"2026-12-09",
+  "transcript":"Farah: John, can you call the supplier today? John: Yes. Dr. Rao: Someone should update the rota.",
+  "items":[{"task":"Call the supplier","owner":"John","due":"2026-12-09"},
+           {"task":"Update the rota","owner":"Unassigned","due":""}]}
+]

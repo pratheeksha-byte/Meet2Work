@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+openai
+python-dotenv
+langgraph
+chromadb
+google-api-python-client
+google-auth-oauthlib

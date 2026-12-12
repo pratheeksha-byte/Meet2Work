@@ -1,0 +1,7 @@
+.env
+.venv/
+chroma/
+meet2work.db
+__pycache__/
+credentials.json
+token.json
